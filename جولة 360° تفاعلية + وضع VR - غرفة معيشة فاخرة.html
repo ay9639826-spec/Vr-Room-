@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>جولة 360° تفاعلية + وضع VR - غرفة معيشة عصرية فاخرة</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Tajawal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Three.js (r128) & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0e0c0a;
+      font-family: 'Tajawal', sans-serif;
+      color: #f5efe6;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Glassmorphism Luxury Dark Style */
+    .glass-panel {
+      background: rgba(20, 17, 14, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(212, 175, 118, 0.25);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .glass-btn {
+      background: rgba(28, 24, 20, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(212, 175, 118, 0.28);
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .glass-btn:hover {
+      background: rgba(182, 141, 88, 0.28);
+      border-color: rgba(212, 175, 118, 0.7);
+      transform: translateY(-1px);
+    }
+    .glass-btn.active {
+      background: linear-gradient(135deg, rgba(212, 175, 118, 0.95), rgba(145, 108, 56, 0.95));
+      color: #120f0c;
+      border-color: #f0d7a8;
+      font-weight: 700;
+      box-shadow: 0 0 16px rgba(212, 175, 118, 0.35);
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"].luxury-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+    }
+    input[type="range"].luxury-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f0d7a8, #b68a4d);
+      border: 2px solid #1b1612;
+      cursor: pointer;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(255,255,255,0.03);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(212, 175, 118, 0.35);
+      border-radius: 10px;
+    }
+
+    /* VR Split-Screen Overlay */
+    #vr-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      pointer-events: none;
+      display: none;
+    }
+    #vr-overlay.active {
+      display: block;
+    }
+    .vr-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-50%);
+      background: linear-gradient(to bottom, transparent, rgba(212,175,118,0.85), transparent);
+      box-shadow: 0 0 12px rgba(212,175,118,0.6);
+    }
+    .vr-reticle {
+      position: absolute;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 240, 200, 0.8);
+      transform: translate(-50%, -50%);
+    }
+    .vr-reticle.left { left: 25%; }
+    .vr-reticle.right { left: 75%; }
+
+    /* Loading screen */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at center, #211b15 0%, #0d0b09 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-ring {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 2px solid rgba(212, 175, 118, 0.2);
+      border-top-color: #d4af76;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loader-ring mb-4"></div>
+    <h1 class="text-lg md:text-2xl font-bold text-[#e8d5b5] mb-1">جاري تجهيز الجولة المعمارية 360° + VR</h1>
+    <p class="text-xs md:text-sm text-[#a89882]">توليد الخامات الواقعية والإضاءة التفاعلية...</p>
+  </div>
+
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- VR Split-Screen HUD Overlay (visible only in VR mode) -->
+  <div id="vr-overlay">
+    <div class="vr-divider"></div>
+    <div class="vr-reticle left"></div>
+    <div class="vr-reticle right"></div>
+
+    <!-- Floating VR Action Bar -->
+    <div class="fixed top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 pointer-events-auto">
+      <button id="btn-vr-recenter" class="glass-btn rounded-xl px-3.5 py-2 text-xs font-bold text-[#f5ebd8] flex items-center gap-1.5 border-[#d4af76]/60">
+        <i class="fa-solid fa-crosshairs text-[#e3bf80]"></i>
+        إعادة توسيط (Recenter)
+      </button>
+      <button id="btn-exit-vr" class="glass-btn rounded-xl px-3.5 py-2 text-xs font-bold bg-red-900/75 border-red-400/50 text-white flex items-center gap-1.5">
+        <i class="fa-solid fa-right-from-bracket"></i>
+        خروج (Exit VR)
+      </button>
+    </div>
+
+    <!-- VR Sensor Status Notice -->
+    <div id="vr-status-banner" class="fixed bottom-4 left-1/2 -translate-x-1/2 max-w-[92vw] glass-panel rounded-full px-4 py-1.5 text-[11px] text-[#f0dec0] text-center pointer-events-none">
+      جاري تفعيل مستشعر الحركة (Gyroscope)...
+    </div>
+  </div>
+
+  <!-- Main Normal-Mode Header HUD -->
+  <header id="main-hud-top" class="fixed top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand / Title -->
+    <div class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-2.5 pointer-events-auto">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#d4af76] to-[#8a6534] flex items-center justify-center text-[#120f0c] shadow">
+        <i class="fa-solid fa-vr-cardboard text-sm"></i>
+      </div>
+      <div>
+        <h2 class="text-xs md:text-sm font-bold leading-tight text-[#f5ebd8]">غرفة المعيشة الفاخرة 360°</h2>
+        <p class="text-[10px] text-[#c2b29b] hidden sm:block">تبديل ألوان • توزيع A/B • وضع VR</p>
+      </div>
+    </div>
+
+    <!-- Prominent Quick Bar: Layout A/B, Reset, Enter VR -->
+    <div class="glass-panel rounded-2xl p-1 flex items-center gap-1 pointer-events-auto flex-wrap">
+      <button id="btn-layout-a" class="glass-btn active rounded-xl px-2.5 py-1.5 text-[11px] md:text-xs flex items-center gap-1" title="التوزيع الأصلي المتوازن">
+        <i class="fa-solid fa-table-cells-large"></i> Layout A
+      </button>
+      <button id="btn-layout-b" class="glass-btn rounded-xl px-2.5 py-1.5 text-[11px] md:text-xs flex items-center gap-1" title="التوزيع البديل للجلسة">
+        <i class="fa-solid fa-shuffle"></i> Layout B
+      </button>
+      <button id="btn-global-reset" class="glass-btn rounded-xl px-2.5 py-1.5 text-[11px] md:text-xs flex items-center gap-1 text-amber-200 border-amber-400/40" title="إعادة الألوان والتوزيع والكاميرا للأصل">
+        <i class="fa-solid fa-rotate-left"></i> Reset
+      </button>
+      <button id="btn-enter-vr" class="glass-btn rounded-xl px-2.5 py-1.5 text-[11px] md:text-xs font-bold flex items-center gap-1 bg-gradient-to-r from-[#b88948]/80 to-[#8a6534]/80 text-[#fff8eb] border-[#e6c690]/70" title="دخول وضع النظارة Split-Screen VR">
+        <i class="fa-solid fa-vr-cardboard"></i> Enter VR
+      </button>
+    </div>
+
+    <!-- Drawer Toggles -->
+    <div class="flex items-center gap-1 pointer-events-auto flex-wrap justify-end">
+      <button id="btn-toggle-colors" class="glass-btn rounded-xl px-2.5 py-1.5 flex items-center gap-1 text-[11px] md:text-xs font-medium text-[#f5ebd8]">
+        <i class="fa-solid fa-palette text-[#e3bf80]"></i>
+        <span>الألوان</span>
+      </button>
+      <button id="btn-toggle-lighting" class="glass-btn rounded-xl px-2.5 py-1.5 flex items-center gap-1 text-[11px] md:text-xs font-medium text-[#f5ebd8]">
+        <i class="fa-solid fa-lightbulb text-[#e3bf80]"></i>
+        <span>الإضاءة</span>
+      </button>
+      <button id="btn-toggle-move" class="glass-btn rounded-xl px-2.5 py-1.5 flex items-center gap-1 text-[11px] md:text-xs font-medium text-[#f5ebd8]">
+        <i class="fa-solid fa-up-down-left-right text-[#e3bf80]"></i>
+        <span class="hidden sm:inline">تحريك</span>
+      </button>
+      <button id="btn-toggle-materials" class="glass-btn rounded-xl px-2.5 py-1.5 flex items-center gap-1 text-[11px] md:text-xs font-medium text-[#f5ebd8]">
+        <i class="fa-solid fa-swatchbook text-[#e3bf80]"></i>
+        <span class="hidden sm:inline">الخامات</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Colors Switcher Drawer -->
+  <aside id="colors-panel" class="fixed top-20 left-3 z-30 w-72 max-w-[calc(100vw-24px)] max-h-[calc(100vh-170px)] overflow-y-auto custom-scroll glass-panel rounded-2xl p-4 transition-all duration-300 opacity-0 -translate-x-4 pointer-events-none">
+    <div class="flex items-center justify-between mb-3 pb-2 border-b border-[#d4af76]/20">
+      <h3 class="text-sm font-bold text-[#f0dec0] flex items-center gap-2">
+        <i class="fa-solid fa-palette text-[#d4af76]"></i>
+        تبديل الألوان والخامات
+      </h3>
+      <button id="close-colors" class="text-[#b5a38d] hover:text-white text-sm px-1">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="space-y-4 text-xs">
+      <!-- Sofa Color Presets -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-bold text-[#f2e2c4]">الكنبة الرئيسية (بوكلية)</span>
+          <input id="picker-sofa-color" type="color" value="#e7dfd1" class="w-6 h-6 rounded cursor-pointer bg-transparent border border-[#d4af76]/40" />
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="sofa-color-swatches">
+          <button data-color="#e7dfd1" class="swatch-btn w-7 h-7 rounded-full border-2 border-[#d4af76]" style="background:#e7dfd1" title="Cream Boucle - كريمي بوكلية"></button>
+          <button data-color="#cbbba6" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#cbbba6" title="Warm Beige - بيج دافئ"></button>
+          <button data-color="#5d6952" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#5d6952" title="Olive Green - أخضر زيتوني"></button>
+          <button data-color="#2b5d69" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#2b5d69" title="Petrol Blue - أزرق بترولي"></button>
+          <button data-color="#b56a52" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#b56a52" title="Terracotta - تيراكوتا"></button>
+        </div>
+      </div>
+
+      <!-- Armchairs Color Presets -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-bold text-[#f2e2c4]">الكراسي الجانبية (قطيفة)</span>
+          <input id="picker-armchair-color" type="color" value="#705541" class="w-6 h-6 rounded cursor-pointer bg-transparent border border-[#d4af76]/40" />
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="armchair-color-swatches">
+          <button data-color="#705541" class="swatch-btn w-7 h-7 rounded-full border-2 border-[#d4af76]" style="background:#705541" title="Velvet Brown - بني قطيفة"></button>
+          <button data-color="#e7dfd1" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#e7dfd1" title="Cream Boucle - كريمي"></button>
+          <button data-color="#cbbba6" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#cbbba6" title="Warm Beige - بيج دافئ"></button>
+          <button data-color="#5d6952" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#5d6952" title="Olive Green - زيتوني"></button>
+          <button data-color="#2b5d69" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#2b5d69" title="Petrol Blue - بترولي"></button>
+          <button data-color="#b56a52" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#b56a52" title="Terracotta - تيراكوتا"></button>
+        </div>
+      </div>
+
+      <!-- Main Feature Wall Color Presets -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-bold text-[#f2e2c4]">الحائط الرئيسي والألواح</span>
+          <input id="picker-wall-color" type="color" value="#ddd4c8" class="w-6 h-6 rounded cursor-pointer bg-transparent border border-[#d4af76]/40" />
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="wall-color-swatches">
+          <button data-color="#ddd4c8" class="swatch-btn w-7 h-7 rounded-full border-2 border-[#d4af76]" style="background:#ddd4c8" title="Warm Taupe - توبي/بيج دافئ"></button>
+          <button data-color="#c49d74" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#c49d74" title="Natural Oak - بلوط طبيعي"></button>
+          <button data-color="#695342" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#695342" title="Dark Walnut - جوزي داكن"></button>
+          <button data-color="#6c7378" class="swatch-btn w-7 h-7 rounded-full border border-white/25" style="background:#6c7378" title="Slate Gray - رمادي صخري"></button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Lighting Control Drawer -->
+  <aside id="lighting-panel" class="fixed top-20 left-3 z-30 w-72 max-w-[calc(100vw-24px)] glass-panel rounded-2xl p-4 transition-all duration-300 opacity-0 -translate-x-4 pointer-events-none">
+    <div class="flex items-center justify-between mb-3 pb-2 border-b border-[#d4af76]/20">
+      <h3 class="text-sm font-bold text-[#f0dec0] flex items-center gap-2">
+        <i class="fa-solid fa-sliders text-[#d4af76]"></i>
+        التحكم في الإضاءة
+      </h3>
+      <button id="close-lighting" class="text-[#b5a38d] hover:text-white text-sm px-1">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 mb-4">
+      <button data-light-mode="day" class="light-mode-btn glass-btn rounded-xl py-2 px-2 text-xs flex items-center justify-center gap-1.5 active">
+        <i class="fa-solid fa-sun text-amber-300"></i> صباحي
+      </button>
+      <button data-light-mode="evening" class="light-mode-btn glass-btn rounded-xl py-2 px-2 text-xs flex items-center justify-center gap-1.5">
+        <i class="fa-solid fa-cloud-sun text-orange-300"></i> مسائي
+      </button>
+      <button data-light-mode="night" class="light-mode-btn glass-btn rounded-xl py-2 px-2 text-xs flex items-center justify-center gap-1.5">
+        <i class="fa-solid fa-moon text-indigo-300"></i> سهرة
+      </button>
+      <button data-light-mode="showroom" class="light-mode-btn glass-btn rounded-xl py-2 px-2 text-xs flex items-center justify-center gap-1.5">
+        <i class="fa-solid fa-star text-yellow-200"></i> عرض
+      </button>
+    </div>
+
+    <div class="space-y-3 text-xs">
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="text-[#dfd0ba]">إضاءة النهار</span>
+          <span id="val-daylight" class="text-[#d4af76]">100%</span>
+        </div>
+        <input id="slider-daylight" type="range" min="0" max="150" value="100" class="luxury-slider" />
+      </div>
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="text-[#dfd0ba]">المخفية بالسقف</span>
+          <span id="val-cove" class="text-[#d4af76]">85%</span>
+        </div>
+        <input id="slider-cove" type="range" min="0" max="150" value="85" class="luxury-slider" />
+      </div>
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="text-[#dfd0ba]">الثريات الكريستال</span>
+          <span id="val-chandelier" class="text-[#d4af76]">100%</span>
+        </div>
+        <input id="slider-chandelier" type="range" min="0" max="150" value="100" class="luxury-slider" />
+      </div>
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="text-[#dfd0ba]">إضاءة الجدران</span>
+          <span id="val-wall" class="text-[#d4af76]">90%</span>
+        </div>
+        <input id="slider-wall" type="range" min="0" max="150" value="90" class="luxury-slider" />
+      </div>
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="text-[#dfd0ba]">الأباجورات</span>
+          <span id="val-lamps" class="text-[#d4af76]">85%</span>
+        </div>
+        <input id="slider-lamps" type="range" min="0" max="150" value="85" class="luxury-slider" />
+      </div>
+    </div>
+
+    <div class="mt-4 pt-3 border-t border-[#d4af76]/20">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold text-[#f0dec0]">درجة لون الإضاءة</span>
+        <input id="picker-light-color" type="color" value="#ffdfa8" class="w-6 h-6 rounded cursor-pointer bg-transparent border border-[#d4af76]/40" />
+      </div>
+      <div class="flex flex-wrap gap-1.5" id="light-color-swatches">
+        <button data-lcolor="#ffdfa8" class="w-7 h-7 rounded-full border-2 border-[#d4af76]" style="background:#ffdfa8" title="2700K دافئ"></button>
+        <button data-lcolor="#ffc982" class="w-7 h-7 rounded-full border border-white/25" style="background:#ffc982" title="3000K عنبر"></button>
+        <button data-lcolor="#fff4e0" class="w-7 h-7 rounded-full border border-white/25" style="background:#fff4e0" title="4000K محايد"></button>
+        <button data-lcolor="#eef6ff" class="w-7 h-7 rounded-full border border-white/25" style="background:#eef6ff" title="6000K بارد"></button>
+        <button data-lcolor="#ffbfa8" class="w-7 h-7 rounded-full border border-white/25" style="background:#ffbfa8" title="غروب"></button>
+        <button data-lcolor="#9fe0e8" class="w-7 h-7 rounded-full border border-white/25" style="background:#9fe0e8" title="سيان"></button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Move & Rotate Furniture Drawer -->
+  <aside id="move-panel" class="fixed top-20 left-3 z-30 w-72 max-w-[calc(100vw-24px)] glass-panel rounded-2xl p-4 transition-all duration-300 opacity-0 -translate-x-4 pointer-events-none">
+    <div class="flex items-center justify-between mb-2 pb-2 border-b border-[#d4af76]/20">
+      <h3 class="text-sm font-bold text-[#f0dec0] flex items-center gap-2">
+        <i class="fa-solid fa-up-down-left-right text-[#d4af76]"></i>
+        تحريك وتدوير الأثاث
+      </h3>
+      <button id="close-move" class="text-[#b5a38d] hover:text-white text-sm px-1">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <p class="text-[11px] text-[#c7b8a3] mb-2 leading-snug">
+      اسحب القطعة مباشرة على الأرضية أو استخدم الأزرار للتعديل الدقيق:
+    </p>
+
+    <div class="grid grid-cols-2 gap-1.5 mb-3" id="furniture-select-list">
+      <button data-furn="sofa" class="furn-btn glass-btn rounded-xl py-2 px-2 text-[11px]">الكنبة الرئيسية</button>
+      <button data-furn="tableFront" class="furn-btn glass-btn rounded-xl py-2 px-2 text-[11px]">الترابيزة الأمامية</button>
+      <button data-furn="tableBack" class="furn-btn glass-btn rounded-xl py-2 px-2 text-[11px]">الترابيزة الخلفية</button>
+      <button data-furn="chairLeft" class="furn-btn glass-btn rounded-xl py-2 px-2 text-[11px]">الكرسي الأيسر</button>
+      <button data-furn="chairRight" class="furn-btn glass-btn rounded-xl py-2 px-2 text-[11px] col-span-2">الكرسي الجانبي الأيمن</button>
+    </div>
+
+    <div class="flex flex-col items-center gap-1.5 mb-3 py-2 rounded-xl bg-black/25 border border-[#d4af76]/15">
+      <div class="text-[10px] text-[#b8a790]">المحدد: <span id="selected-furn-label" class="text-[#f0d7a8] font-bold">لا يوجد</span></div>
+      <button id="furn-move-fwd" class="glass-btn w-10 h-8 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-up"></i></button>
+      <div class="flex items-center gap-2">
+        <button id="furn-move-right" class="glass-btn w-10 h-8 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-right"></i></button>
+        <button id="furn-move-back" class="glass-btn w-10 h-8 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-down"></i></button>
+        <button id="furn-move-left" class="glass-btn w-10 h-8 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-left"></i></button>
+      </div>
+      <div class="flex items-center gap-2 mt-1 w-full px-3">
+        <button id="furn-rot-l" class="glass-btn flex-1 py-1.5 rounded-lg text-[11px]"><i class="fa-solid fa-rotate-left"></i> -15°</button>
+        <button id="furn-rot-r" class="glass-btn flex-1 py-1.5 rounded-lg text-[11px]"><i class="fa-solid fa-rotate-right"></i> +15°</button>
+      </div>
+    </div>
+
+    <button id="furn-reset-layout" class="w-full glass-btn rounded-xl py-2 text-xs font-bold text-[#f2e2c4] flex items-center justify-center gap-2 border-[#d4af76]/45">
+      <i class="fa-solid fa-arrows-rotate text-[#d4af76]"></i>
+      إرجاع الترتيب الأصلي (Layout A)
+    </button>
+  </aside>
+
+  <!-- Materials Inspector Drawer -->
+  <aside id="materials-panel" class="fixed top-20 right-3 z-30 w-72 max-w-[calc(100vw-24px)] max-h-[calc(100vh-170px)] overflow-y-auto custom-scroll glass-panel rounded-2xl p-4 transition-all duration-300 opacity-0 translate-x-4 pointer-events-none">
+    <div class="flex items-center justify-between mb-3 pb-2 border-b border-[#d4af76]/20">
+      <h3 class="text-sm font-bold text-[#f0dec0] flex items-center gap-2">
+        <i class="fa-solid fa-layer-group text-[#d4af76]"></i>
+        الخامات والتفاصيل
+      </h3>
+      <button id="close-materials" class="text-[#b5a38d] hover:text-white text-sm px-1">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <p class="text-[11px] text-[#b8a790] mb-3">اضغط على أي خامة للتقريب ومعاينة تفاصيلها:</p>
+    <div class="space-y-2" id="materials-list"></div>
+  </aside>
+
+  <!-- Bottom Navigation Bar: Camera Presets + Door Toggle + Touch Pad -->
+  <footer id="main-hud-bottom" class="fixed bottom-2.5 left-2.5 right-2.5 z-20 flex flex-col md:flex-row items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto custom-scroll max-w-full pointer-events-auto">
+      <button data-preset="main" class="preset-btn glass-btn active rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <i class="fa-solid fa-house"></i> الرئيسي
+      </button>
+      <button data-preset="sofa" class="preset-btn glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <i class="fa-solid fa-couch"></i> الكنبة
+      </button>
+      <button data-preset="tv" class="preset-btn glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <i class="fa-solid fa-tv"></i> التلفاز
+      </button>
+      <button data-preset="window" class="preset-btn glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <i class="fa-solid fa-wind"></i> النافذة
+      </button>
+      <button data-preset="ceiling" class="preset-btn glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <i class="fa-solid fa-gem"></i> السقف
+      </button>
+      <button data-preset="overview" class="preset-btn glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <i class="fa-solid fa-expand"></i> شامل
+      </button>
+      <button data-preset="door" class="preset-btn glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1">
+        <i class="fa-solid fa-door-open"></i> الباب
+      </button>
+      <button id="btn-toggle-door" class="glass-btn rounded-xl px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1 border-[#d4af76]/50 text-[#f2e2c4]">
+        <i class="fa-solid fa-key text-[#d4af76]"></i> فتح/غلق
+      </button>
+    </div>
+
+    <!-- On-Screen Control Pad -->
+    <div class="glass-panel rounded-2xl px-2 py-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <div class="flex items-center gap-1">
+        <button id="btn-rot-right" class="glass-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-right"></i></button>
+        <div class="flex flex-col gap-0.5">
+          <button id="btn-rot-up" class="glass-btn w-7 h-5 rounded-md flex items-center justify-center text-[9px]"><i class="fa-solid fa-arrow-up"></i></button>
+          <button id="btn-rot-down" class="glass-btn w-7 h-5 rounded-md flex items-center justify-center text-[9px]"><i class="fa-solid fa-arrow-down"></i></button>
+        </div>
+        <button id="btn-rot-left" class="glass-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-left"></i></button>
+      </div>
+      <div class="w-px h-6 bg-[#d4af76]/25"></div>
+      <div class="flex items-center gap-1">
+        <button id="btn-zoom-in" class="glass-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+        <button id="btn-zoom-out" class="glass-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+        <button id="btn-autorotate" class="glass-btn w-7 h-7 rounded-lg flex items-center justify-center text-xs" title="دوران تلقائي"><i class="fa-solid fa-rotate"></i></button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast Message Box (No alert()) -->
+  <div id="toast-msg" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 glass-panel rounded-full px-4 py-1.5 text-xs text-[#f2e2c4] pointer-events-none opacity-0 transition-opacity duration-300"></div>
+
+  <script>
+    // =========================================================================
+    // 1. GLOBAL STATE & SCENE VARIABLES
+    // =========================================================================
+    let scene, camera, renderer, controls, stereoCamera;
+    let clock = new THREE.Clock();
+
+    // Smooth camera preset animation
+    let cameraAnim = {
+      active: false,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3(),
+      progress: 0,
+      duration: 1.05
+    };
+
+    // VR Split-Screen & DeviceOrientation State (3DoF)
+    let isVRMode = false;
+    let gyroSupported = false;
+    let gyroActive = false;
+    let latestOrientation = { alpha: 0, beta: 0, gamma: 0 };
+    let vrYawOffset = 0; // Set by Recenter
+    let vrPivot = new THREE.Object3D();
+    const zee = new THREE.Vector3(0, 0, 1);
+    const eulerVR = new THREE.Euler();
+    const q0VR = new THREE.Quaternion();
+    const q1VR = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); // -PI/2 around X
+
+    // Lighting Registry
+    const lights = { daylight: [], cove: [], chandelier: [], wall: [], lamps: [] };
+    const emissiveMats = { cove: [], chandelier: [], wall: [], lamps: [] };
+    const lightState = { daylight: 1.0, cove: 0.85, chandelier: 1.0, wall: 0.9, lamps: 0.85 };
+    let currentLightColor = new THREE.Color('#ffdfa8');
+
+    // Original Colors for Reset
+    const DEFAULTS = {
+      sofaColor: '#e7dfd1',
+      armchairColor: '#705541',
+      wallColor: '#ddd4c8',
+      lightColor: '#ffdfa8'
+    };
+
+    // Material references for live color changes (keeping textures intact)
+    let customMats = {
+      boucle: null,
+      brownVelvet: null,
+      wallCream: null,
+      fluted: null,
+      topoPanels: []
+    };
+
+    // Movable Furniture & Layout A / B Smooth Transitions
+    let movableFurniture = {};
+    let selectedFurnKey = null;
+    let moveModeActive = false;
+    let selectionRing = null;
+    let dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.03);
+    let raycaster = new THREE.Raycaster();
+    let pointerNDC = new THREE.Vector2();
+    let isDraggingFurniture = false;
+    let dragOffset = new THREE.Vector3();
+    let layoutAnimActive = false;
+
+    // Entry Door Animation
+    let doorPivot = null;
+    let doorIsOpen = false;
+    let doorTargetAngle = 0;
+
+    // Layout Presets (A = Original Balanced, B = Conversational Alternative)
+    const layoutPresets = {
+      A: {
+        sofa:       { x: -3.35, z:  0.00, rotY:  0.00 },
+        tableFront: { x:  0.05, z:  0.85, rotY:  0.00 },
+        tableBack:  { x: -0.45, z: -1.65, rotY:  0.00 },
+        chairLeft:  { x: -2.65, z: -3.55, rotY: -0.65 },
+        chairRight: { x:  2.35, z: -3.65, rotY: Math.PI + 0.55 }
+      },
+      B: {
+        sofa:       { x: -2.15, z:  0.25, rotY:  0.28 },
+        tableFront: { x:  0.85, z:  0.45, rotY:  0.78 },
+        tableBack:  { x: -0.20, z: -2.10, rotY:  0.42 },
+        chairLeft:  { x: -0.65, z:  3.05, rotY: -2.65 },
+        chairRight: { x:  2.15, z: -2.25, rotY: Math.PI + 0.95 }
+      }
+    };
+
+    // Camera Presets
+    const cameraPresets = {
+      main:     { pos: new THREE.Vector3(-0.4, 1.75, 4.75), target: new THREE.Vector3(0.0, 1.45, -1.8) },
+      sofa:     { pos: new THREE.Vector3(2.8, 1.65, 1.8),   target: new THREE.Vector3(-4.2, 1.55, -0.5) },
+      tv:       { pos: new THREE.Vector3(-2.6, 1.65, 1.8),  target: new THREE.Vector3(4.5, 1.45, -0.5) },
+      window:   { pos: new THREE.Vector3(0.0, 1.75, 2.2),   target: new THREE.Vector3(0.0, 1.9, -5.8) },
+      ceiling:  { pos: new THREE.Vector3(0.0, 1.35, 3.8),   target: new THREE.Vector3(0.0, 3.85, -1.2) },
+      overview: { pos: new THREE.Vector3(3.9, 2.85, 4.9),   target: new THREE.Vector3(-0.6, 1.1, -1.2) },
+      door:     { pos: new THREE.Vector3(-1.35, 1.55, 2.45), target: new THREE.Vector3(-2.35, 1.45, 5.85) }
+    };
+
+    // Materials Catalog for Inspector
+    const materialsCatalog = [
+      { id: 'calacatta', name: 'رخام كالكاتا أبيض', desc: 'أسطح الطاولات ووحدة التلفاز بعروق رمادية ناعمة.', swatch: 'linear-gradient(135deg,#f5f2ed 0%,#d7d1c9 50%,#f7f5f0 100%)', pos: new THREE.Vector3(1.1, 1.25, 1.1), target: new THREE.Vector3(0.0, 0.42, 0.2) },
+      { id: 'boucle', name: 'قماش بوكلية كريمي', desc: 'نسيج بارز ناعم عالي الكثافة للكنبة الرئيسية.', swatch: 'radial-gradient(circle,#efe7da 20%,#d8cbb8 80%)', pos: new THREE.Vector3(-1.3, 1.25, 1.5), target: new THREE.Vector3(-3.3, 0.72, -0.4) },
+      { id: 'velvet', name: 'قطيفة بنية فاخرة', desc: 'ملمس مخملي دافئ للكراسي الجانبية المنحنية.', swatch: 'linear-gradient(135deg,#8c6c54,#5e4533)', pos: new THREE.Vector3(0.3, 1.25, -1.9), target: new THREE.Vector3(-1.6, 0.72, -3.5) },
+      { id: 'topo-wood', name: 'خشب بتفريز طوبوغرافي', desc: 'ألواح جدارية مطفية بفواصل نحاسية وإضاءة مخفية.', swatch: 'linear-gradient(135deg,#a98a6f,#7a5d46)', pos: new THREE.Vector3(-1.2, 2.0, 0.2), target: new THREE.Vector3(-4.85, 2.1, -0.4) },
+      { id: 'rug', name: 'سجاد صوف محبوك', desc: 'سجادة كبيرة بتموجات عضوية ونسيج بارز.', swatch: 'linear-gradient(135deg,#dfd7ca,#b8ab98)', pos: new THREE.Vector3(0.0, 1.5, 2.8), target: new THREE.Vector3(0.0, 0.05, 0.8) },
+      { id: 'door-handle', name: 'الباب والأوكرة النحاسية', desc: 'باب كلاسيكي-عصري بحلق واضح، مفصلات وأوكرة نحاسية مصقولة.', swatch: 'linear-gradient(135deg,#f0ece5 0%,#cfc5b6 60%,#b08b53 100%)', pos: new THREE.Vector3(-1.55, 1.25, 3.45), target: new THREE.Vector3(-2.65, 1.10, 5.85) }
+    ];
+
+    function showToast(msg, duration = 2600) {
+      const t = document.getElementById('toast-msg');
+      t.textContent = msg;
+      t.style.opacity = '1';
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => { t.style.opacity = '0'; }, duration);
+    }
+
+    // =========================================================================
+    // 2. PROCEDURAL CANVAS TEXTURES
+    // =========================================================================
+    function createCanvas(size = 512) {
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      return c;
+    }
+
+    function makeRugTextures() {
+      const size = 1024, c = createCanvas(size), ctx = c.getContext('2d');
+      ctx.fillStyle = '#ddd5c7'; ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 28; i++) {
+        ctx.beginPath();
+        const yBase = (i / 28) * size;
+        ctx.moveTo(0, yBase);
+        for (let x = 0; x <= size; x += 24) {
+          ctx.lineTo(x, yBase + Math.sin(x * 0.008 + i * 0.65) * 45 + Math.cos(x * 0.021 - i * 0.4) * 25);
+        }
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(154,140,122,0.28)' : 'rgba(182,169,150,0.35)';
+        ctx.lineWidth = 18 + (i % 5) * 14;
+        ctx.stroke();
+      }
+      const bc = createCanvas(512), bctx = bc.getContext('2d');
+      bctx.fillStyle = '#808080'; bctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 16000; i++) {
+        const v = 100 + Math.floor(Math.random() * 80);
+        bctx.fillStyle = `rgb(${v},${v},${v})`;
+        bctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+      const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding; map.anisotropy = 8;
+      const bumpMap = new THREE.CanvasTexture(bc); bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.repeat.set(3, 3);
+      return { map, bumpMap };
+    }
+
+    function makeCreamMarbleTexture() {
+      const size = 1024, c = createCanvas(size), ctx = c.getContext('2d');
+      ctx.fillStyle = '#e7dfd3'; ctx.fillRect(0, 0, size, size);
+      ctx.strokeStyle = 'rgba(165,150,132,0.25)'; ctx.lineWidth = 3;
+      const step = size / 4;
+      for (let i = 1; i < 4; i++) {
+        ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step, size); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * step); ctx.lineTo(size, i * step); ctx.stroke();
+      }
+      for (let i = 0; i < 34; i++) {
+        ctx.beginPath();
+        let x = Math.random() * size, y = Math.random() * size;
+        ctx.moveTo(x, y);
+        for (let s = 0; s < 14; s++) { x += (Math.random() - 0.35) * 90; y += (Math.random() - 0.45) * 60; ctx.lineTo(x, y); }
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(168,154,136,0.22)' : 'rgba(255,250,244,0.35)';
+        ctx.lineWidth = 1.5 + Math.random() * 5; ctx.stroke();
+      }
+      const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(2, 2); map.anisotropy = 8;
+      return map;
+    }
+
+    function makeCalacattaTexture() {
+      const size = 1024, c = createCanvas(size), ctx = c.getContext('2d');
+      ctx.fillStyle = '#f2efe9'; ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 24; i++) {
+        ctx.beginPath();
+        let x = -50, y = Math.random() * size;
+        ctx.moveTo(x, y);
+        while (x < size + 50) { x += 40 + Math.random() * 45; y += (Math.random() - 0.5) * 55; ctx.lineTo(x, y); }
+        ctx.strokeStyle = i % 4 === 0 ? 'rgba(176,152,120,0.22)' : 'rgba(130,128,126,0.20)';
+        ctx.lineWidth = 1.2 + Math.random() * 6; ctx.stroke();
+      }
+      const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding; map.anisotropy = 8;
+      return map;
+    }
+
+    function makeTopoPanelTextures(seed = 0) {
+      const size = 1024, c = createCanvas(size), ctx = c.getContext('2d');
+      const bc = createCanvas(size), bctx = bc.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#a3876d'); grad.addColorStop(0.5, '#92765d'); grad.addColorStop(1, '#82674f');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, size, size);
+      bctx.fillStyle = '#909090'; bctx.fillRect(0, 0, size, size);
+      for (let x = 0; x < size; x += 2) {
+        const a = 0.025 + Math.random() * 0.04;
+        ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,240,220,${a})` : `rgba(55,40,28,${a})`;
+        ctx.fillRect(x, 0, 1.5, size);
+      }
+      for (let b = 0; b < 5; b++) {
+        ctx.beginPath(); bctx.beginPath();
+        const baseY = size * (0.28 + b * 0.095);
+        for (let x = 0; x <= size; x += 12) {
+          const y = baseY + Math.sin(x * 0.006 + b * 0.9 + seed) * 115 + Math.cos(x * 0.013 - b * 0.5 + seed * 0.7) * 48;
+          if (x === 0) { ctx.moveTo(x, y); bctx.moveTo(x, y); } else { ctx.lineTo(x, y); bctx.lineTo(x, y); }
+        }
+        ctx.strokeStyle = 'rgba(58,42,30,0.72)'; ctx.lineWidth = 4.5; ctx.stroke();
+        bctx.strokeStyle = '#303030'; bctx.lineWidth = 7; bctx.stroke();
+      }
+      const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding; map.anisotropy = 8;
+      const bumpMap = new THREE.CanvasTexture(bc); bumpMap.anisotropy = 4;
+      return { map, bumpMap };
+    }
+
+    function makeLinenTexture(baseColor = '#c4b6a3') {
+      const size = 512, c = createCanvas(size), ctx = c.getContext('2d');
+      ctx.fillStyle = baseColor; ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < size; i += 3) {
+        ctx.fillStyle = i % 6 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(60,48,38,0.08)';
+        ctx.fillRect(i, 0, 1, size); ctx.fillRect(0, i, size, 1);
+      }
+      const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(2, 4);
+      return map;
+    }
+
+    function makeBoucleTextures() {
+      const size = 512, c = createCanvas(size), ctx = c.getContext('2d');
+      ctx.fillStyle = '#e7dfd1'; ctx.fillRect(0, 0, size, size);
+      const bc = createCanvas(size), bctx = bc.getContext('2d');
+      bctx.fillStyle = '#808080'; bctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 8500; i++) {
+        const x = Math.random() * size, y = Math.random() * size, r = 1.2 + Math.random() * 2.5;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,252,245,0.45)' : 'rgba(182,168,148,0.35)';
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        const v = 95 + Math.floor(Math.random() * 110);
+        bctx.fillStyle = `rgb(${v},${v},${v})`; bctx.beginPath(); bctx.arc(x, y, r, 0, Math.PI * 2); bctx.fill();
+      }
+      const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(4, 3);
+      const bumpMap = new THREE.CanvasTexture(bc); bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.repeat.set(4, 3);
+      return { map, bumpMap };
+    }
+
+    function makeBrassTexture() {
+      const size = 512, c = createCanvas(size), ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#ab8349'); grad.addColorStop(0.5, '#c9a165'); grad.addColorStop(1, '#8c6937');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y += 2) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,240,200,0.06)' : 'rgba(40,28,12,0.08)';
+        ctx.fillRect(0, y, size, 1);
+      }
+      const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+      return map;
+    }
+
+    function makeGreeneryTexture() {
+      const size = 1024, c = createCanvas(size), ctx = c.getContext('2d');
+      const sky = ctx.createLinearGradient(0, 0, 0, size);
+      sky.addColorStop(0, '#f4f7f5'); sky.addColorStop(0.55, '#dfe8e1'); sky.addColorStop(1, '#a9bca6');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, size, size);
+      const colors = ['#8ea689', '#779272', '#a1b89b', '#667f62', '#b9cbb3'];
+      for (let i = 0; i < 400; i++) {
+        ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        ctx.globalAlpha = 0.22 + Math.random() * 0.35;
+        ctx.beginPath(); ctx.arc(Math.random() * size, size * 0.25 + Math.random() * size * 0.78, 18 + Math.random() * 68, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+      return map;
+    }
+
+    // =========================================================================
+    // 3. BUILD THE 3D LUXURY LIVING ROOM
+    // =========================================================================
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#14110e');
+
+      camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.copy(cameraPresets.main.pos);
+
+      stereoCamera = new THREE.StereoCamera();
+      stereoCamera.eyeSep = 0.064; // Standard 64mm interpupillary distance
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.target.copy(cameraPresets.main.target);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.enablePan = false;
+      controls.minDistance = 1.0;
+      controls.maxDistance = 8.2;
+      controls.maxPolarAngle = Math.PI * 0.90;
+      controls.minPolarAngle = Math.PI * 0.12;
+      controls.autoRotateSpeed = 0.45;
+      controls.update();
+      controls.addEventListener('start', () => { cameraAnim.active = false; });
+
+      // Textures & Shared Materials
+      const rugTex = makeRugTextures();
+      const marbleFloorTex = makeCreamMarbleTexture();
+      const calacattaTex = makeCalacattaTexture();
+      const linenTex = makeLinenTexture('#c4b6a3');
+      const boucleTex = makeBoucleTextures();
+      const brassTex = makeBrassTexture();
+      const greeneryTex = makeGreeneryTexture();
+
+      const wallCreamMat = new THREE.MeshStandardMaterial({ color: DEFAULTS.wallColor, roughness: 0.92, metalness: 0.02 });
+      const ceilingMat = new THREE.MeshStandardMaterial({ color: '#e6dfd5', roughness: 0.94, metalness: 0.01 });
+      const bronzeDarkMat = new THREE.MeshStandardMaterial({ color: '#3b2c20', roughness: 0.35, metalness: 0.85 });
+      const brassPlateMat = new THREE.MeshStandardMaterial({ map: brassTex, roughness: 0.32, metalness: 0.82 });
+      const taupeConsoleMat = new THREE.MeshStandardMaterial({ color: '#9c8c7b', roughness: 0.62, metalness: 0.08 });
+      const calacattaMat = new THREE.MeshStandardMaterial({ map: calacattaTex, roughness: 0.18, metalness: 0.05 });
+      const boucleMat = new THREE.MeshStandardMaterial({
+        color: DEFAULTS.sofaColor, map: boucleTex.map, bumpMap: boucleTex.bumpMap, bumpScale: 0.025, roughness: 0.92, metalness: 0.02
+      });
+      const brownVelvetMat = new THREE.MeshStandardMaterial({ color: DEFAULTS.armchairColor, roughness: 0.88, metalness: 0.04 });
+      const cognacPillowMat = new THREE.MeshStandardMaterial({ color: '#8f623d', roughness: 0.85, metalness: 0.02 });
+      const creamPillowMat = new THREE.MeshStandardMaterial({ color: '#e8dfd2', roughness: 0.9, metalness: 0.02 });
+
+      customMats.boucle = boucleMat;
+      customMats.brownVelvet = brownVelvetMat;
+      customMats.wallCream = wallCreamMat;
+
+      const coveLedMat = new THREE.MeshBasicMaterial({ color: '#ffdfa8' });
+      const wallLedMat = new THREE.MeshBasicMaterial({ color: '#ffd394' });
+      const lampShadeMat = new THREE.MeshStandardMaterial({ color: '#f5ead8', emissive: '#ffcf8f', emissiveIntensity: 0.75, roughness: 0.75 });
+      const crystalRodMat = new THREE.MeshStandardMaterial({ color: '#fff6e6', emissive: '#ffdd9e', emissiveIntensity: 1.05, roughness: 0.12, metalness: 0.25 });
+
+      emissiveMats.cove.push(coveLedMat);
+      emissiveMats.wall.push(wallLedMat);
+      emissiveMats.lamps.push(lampShadeMat);
+      emissiveMats.chandelier.push(crystalRodMat);
+
+      const W = 10, D = 12, H = 4.6;
+
+      // Floor & Elevated Organic Rug (zero Z-fighting)
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.2, D + 0.4), new THREE.MeshStandardMaterial({ map: marbleFloorTex, roughness: 0.26, metalness: 0.08 }));
+      floor.position.set(0, -0.1, 0); floor.receiveShadow = true; scene.add(floor);
+
+      const rug = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.03, 9.2), new THREE.MeshStandardMaterial({ map: rugTex.map, bumpMap: rugTex.bumpMap, bumpScale: 0.02, roughness: 0.96 }));
+      rug.position.set(-0.2, 0.015, -0.2); rug.receiveShadow = true; scene.add(rug);
+
+      // Panoramic Window Wall (Z = -6)
+      const windowBack = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 5.2), new THREE.MeshBasicMaterial({ map: greeneryTex }));
+      windowBack.position.set(0, 2.3, -6.45); scene.add(windowBack);
+
+      const winFrameTop = new THREE.Mesh(new THREE.BoxGeometry(W, 0.35, 0.28), wallCreamMat);
+      winFrameTop.position.set(0, H - 0.175, -6.02); scene.add(winFrameTop);
+
+      [-3.2, -1.1, 1.1, 3.2].forEach(x => {
+        const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.06, H, 0.08), bronzeDarkMat);
+        mullion.position.set(x, H / 2, -6.08); scene.add(mullion);
+      });
+
+      const sheerMat = new THREE.MeshStandardMaterial({ color: '#f7f4ee', transparent: true, opacity: 0.62, roughness: 0.85, side: THREE.DoubleSide });
+      for (let i = 0; i < 38; i++) {
+        const pleat = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, H - 0.1, 10, 1, false, 0, Math.PI), sheerMat);
+        pleat.position.set(-3.85 + i * 0.205, H / 2, -5.88 + (i % 2) * 0.035);
+        pleat.rotation.y = (i % 2 === 0) ? 0 : Math.PI;
+        scene.add(pleat);
+      }
+
+      const drapeMat = new THREE.MeshStandardMaterial({ map: linenTex, color: '#bfb2a1', roughness: 0.92 });
+      [-4.65, -4.45, -4.25, -4.05, 4.05, 4.25, 4.45, 4.65].forEach((x, idx) => {
+        const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, H - 0.08, 12), drapeMat);
+        drape.position.set(x, H / 2, -5.75 + (idx % 2) * 0.04); drape.castShadow = true; scene.add(drape);
+      });
+
+      // Sofa Feature Wall (X = -5)
+      const leftWallBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, H, D), wallCreamMat);
+      leftWallBase.position.set(-5.1, H / 2, 0); leftWallBase.receiveShadow = true; scene.add(leftWallBase);
+
+      const flutedMat = new THREE.MeshStandardMaterial({ map: linenTex, color: '#c8b9a6', roughness: 0.94 });
+      customMats.fluted = flutedMat;
+      [-4.65, -4.15, -3.65, -3.15, 3.05, 3.55, 4.05, 4.55].forEach(z => {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.12, H - 0.35, 0.44), flutedMat);
+        panel.position.set(-4.92, H / 2, z); panel.receiveShadow = true; panel.castShadow = true; scene.add(panel);
+      });
+
+      for (let i = 0; i < 4; i++) {
+        const topo = makeTopoPanelTextures(i * 1.25);
+        const pMat = new THREE.MeshStandardMaterial({ map: topo.map, bumpMap: topo.bumpMap, bumpScale: 0.035, roughness: 0.68, metalness: 0.06 });
+        customMats.topoPanels.push(pMat);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.14, H - 0.35, 1.28), pMat);
+        panel.position.set(-4.91, H / 2, -2.05 + i * 1.38); panel.receiveShadow = true; scene.add(panel);
+      }
+
+      [-2.74, -1.36, 0.02, 1.40, 2.78].forEach((z, idx) => {
+        const ch = new THREE.Mesh(new THREE.BoxGeometry(0.18, H - 0.35, 0.08), bronzeDarkMat);
+        ch.position.set(-4.89, H / 2, z); scene.add(ch);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.48, 0.04), wallLedMat);
+        led.position.set(-4.79, 1.65 + (idx % 2) * 1.25, z); scene.add(led);
+        if (idx === 1 || idx === 3) {
+          const pLight = new THREE.PointLight('#ffca80', 0.65, 3.8, 2);
+          pLight.position.set(-4.55, 2.1, z); scene.add(pLight); lights.wall.push(pLight);
+        }
+      });
+
+      // TV Feature Wall (X = +5) & Display Niche
+      const rightWallBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, H, D), wallCreamMat);
+      rightWallBase.position.set(5.1, H / 2, 0); rightWallBase.receiveShadow = true; scene.add(rightWallBase);
+
+      for (let i = 0; i < 4; i++) {
+        const topo = makeTopoPanelTextures(i * 1.6 + 2);
+        const pMat = new THREE.MeshStandardMaterial({ map: topo.map, bumpMap: topo.bumpMap, bumpScale: 0.035, roughness: 0.68, metalness: 0.06 });
+        customMats.topoPanels.push(pMat);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.14, H - 0.35, 1.38), pMat);
+        panel.position.set(4.91, H / 2, -1.6 + i * 1.45); panel.receiveShadow = true; scene.add(panel);
+      }
+
+      [-2.32, -0.87, 0.58, 2.03, 3.48].forEach((z, idx) => {
+        const ch = new THREE.Mesh(new THREE.BoxGeometry(0.18, H - 0.35, 0.08), bronzeDarkMat);
+        ch.position.set(4.89, H / 2, z); scene.add(ch);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.04), wallLedMat);
+        led.position.set(4.79, 1.85 + (idx % 2) * 0.6, z); scene.add(led);
+      });
+
+      const tvFrame = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.58, 2.75), bronzeDarkMat);
+      tvFrame.position.set(4.80, 2.05, 0.58); scene.add(tvFrame);
+      const tvScreen = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.48, 2.64), new THREE.MeshStandardMaterial({ color: '#0e0d0c', roughness: 0.08, metalness: 0.88 }));
+      tvScreen.position.set(4.74, 2.05, 0.58); scene.add(tvScreen);
+
+      const consoleBody = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.50, 5.2), taupeConsoleMat);
+      consoleBody.position.set(4.56, 0.54, 0.58); consoleBody.castShadow = true; consoleBody.receiveShadow = true; scene.add(consoleBody);
+      const consoleMarble = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.045, 5.26), calacattaMat);
+      consoleMarble.position.set(4.55, 0.812, 0.58); scene.add(consoleMarble);
+      const consoleLed = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 4.9), wallLedMat);
+      consoleLed.position.set(4.55, 0.27, 0.58); scene.add(consoleLed);
+      const consoleGlow = new THREE.PointLight('#ffca80', 0.6, 3.2, 2);
+      consoleGlow.position.set(4.2, 0.25, 0.58); scene.add(consoleGlow); lights.wall.push(consoleGlow);
+
+      // Vitrine Niche
+      const nicheBack = new THREE.Mesh(new THREE.BoxGeometry(0.14, H - 0.5, 2.4), bronzeDarkMat);
+      nicheBack.position.set(4.92, H / 2, -4.15); scene.add(nicheBack);
+      for (let s = 0; s < 5; s++) {
+        const y = 0.65 + s * 0.78;
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.04, 2.35), bronzeDarkMat);
+        shelf.position.set(4.72, y, -4.15); scene.add(shelf);
+        const sLed = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.025, 2.15), wallLedMat);
+        sLed.position.set(4.82, y - 0.035, -4.15); scene.add(sLed);
+        const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.28 + (s % 2) * 0.08, 16), new THREE.MeshStandardMaterial({ color: '#ece6dc', roughness: 0.45 }));
+        vase.position.set(4.72, y + 0.18, -4.5 + (s % 2) * 0.65); scene.add(vase);
+      }
+      [-5.25, -4.15, -3.05].forEach(z => {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, H - 0.5, 0.05), bronzeDarkMat);
+        bar.position.set(4.50, H / 2, z); scene.add(bar);
+      });
+
+      // Entry Wall (Z = +6) & Classic-Modern Door with Brass Handle
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.2), wallCreamMat);
+      backWall.position.set(0, H / 2, 6.1); backWall.receiveShadow = true; scene.add(backWall);
+
+      const doorCenterX = -2.25, doorWidth = 1.18, doorHeight = 2.65, frameThick = 0.14, frameDepth = 0.16;
+      const doorFrameMat = new THREE.MeshStandardMaterial({ color: '#ece6dc', roughness: 0.55, metalness: 0.04 });
+      const doorLeafMat = new THREE.MeshStandardMaterial({ color: '#f3eee6', roughness: 0.52, metalness: 0.03 });
+      const doorPanelMat = new THREE.MeshStandardMaterial({ color: '#e8e1d5', roughness: 0.58, metalness: 0.03 });
+      const doorShadowGapMat = new THREE.MeshStandardMaterial({ color: '#2a221c', roughness: 0.9 });
+      const doorBrassMat = new THREE.MeshStandardMaterial({ color: '#c9a165', roughness: 0.22, metalness: 0.92 });
+
+      const doorReveal = new THREE.Mesh(new THREE.BoxGeometry(doorWidth + 0.04, doorHeight + 0.02, 0.05), doorShadowGapMat);
+      doorReveal.position.set(doorCenterX, doorHeight / 2 + 0.01, 5.99); scene.add(doorReveal);
+
+      const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(frameThick, doorHeight + frameThick, frameDepth), doorFrameMat);
+      frameLeft.position.set(doorCenterX - doorWidth / 2 - frameThick / 2, (doorHeight + frameThick) / 2, 5.94); scene.add(frameLeft);
+      const frameRight = new THREE.Mesh(new THREE.BoxGeometry(frameThick, doorHeight + frameThick, frameDepth), doorFrameMat);
+      frameRight.position.set(doorCenterX + doorWidth / 2 + frameThick / 2, (doorHeight + frameThick) / 2, 5.94); scene.add(frameRight);
+      const frameTop = new THREE.Mesh(new THREE.BoxGeometry(doorWidth + frameThick * 2, frameThick, frameDepth), doorFrameMat);
+      frameTop.position.set(doorCenterX, doorHeight + frameThick / 2, 5.94); scene.add(frameTop);
+
+      const brassTrimTop = new THREE.Mesh(new THREE.BoxGeometry(doorWidth + 0.04, 0.02, 0.02), doorBrassMat);
+      brassTrimTop.position.set(doorCenterX, doorHeight + 0.01, 5.865); scene.add(brassTrimTop);
+      [-1, 1].forEach(side => {
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.02, doorHeight + 0.02, 0.02), doorBrassMat);
+        s.position.set(doorCenterX + side * (doorWidth / 2 + 0.01), doorHeight / 2 + 0.01, 5.865); scene.add(s);
+      });
+
+      const threshold = new THREE.Mesh(new THREE.BoxGeometry(doorWidth + 0.06, 0.022, 0.14), doorBrassMat);
+      threshold.position.set(doorCenterX, 0.011, 5.94); scene.add(threshold);
+
+      doorPivot = new THREE.Group();
+      doorPivot.position.set(doorCenterX + doorWidth / 2, 0, 5.91);
+      scene.add(doorPivot);
+
+      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorWidth - 0.02, doorHeight - 0.03, 0.06), doorLeafMat);
+      doorLeaf.position.set(-doorWidth / 2, doorHeight / 2 + 0.015, 0); doorLeaf.castShadow = true; doorPivot.add(doorLeaf);
+
+      const upperPanel = new THREE.Mesh(new THREE.BoxGeometry(doorWidth - 0.34, 1.32, 0.022), doorPanelMat);
+      upperPanel.position.set(-doorWidth / 2, 1.80, -0.032); doorPivot.add(upperPanel);
+      const upperInner = new THREE.Mesh(new THREE.BoxGeometry(doorWidth - 0.44, 1.22, 0.018), doorLeafMat);
+      upperInner.position.set(-doorWidth / 2, 1.80, -0.044); doorPivot.add(upperInner);
+
+      const lowerPanel = new THREE.Mesh(new THREE.BoxGeometry(doorWidth - 0.34, 0.72, 0.022), doorPanelMat);
+      lowerPanel.position.set(-doorWidth / 2, 0.58, -0.032); doorPivot.add(lowerPanel);
+      const lowerInner = new THREE.Mesh(new THREE.BoxGeometry(doorWidth - 0.44, 0.62, 0.018), doorLeafMat);
+      lowerInner.position.set(-doorWidth / 2, 0.58, -0.044); doorPivot.add(lowerInner);
+
+      [0.42, 1.32, 2.24].forEach(hy => {
+        const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.11, 12), doorBrassMat);
+        hinge.position.set(-0.01, hy, -0.038); doorPivot.add(hinge);
+      });
+
+      const handleGroup = new THREE.Group();
+      handleGroup.position.set(-doorWidth + 0.13, 1.02, -0.032);
+      const backplate = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.24, 0.014), doorBrassMat);
+      backplate.position.set(0, -0.02, -0.007); handleGroup.add(backplate);
+      const keyhole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 12), doorShadowGapMat);
+      keyhole.rotation.x = Math.PI / 2; keyhole.position.set(0, -0.085, -0.010); handleGroup.add(keyhole);
+      const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.055, 16), doorBrassMat);
+      spindle.rotation.x = Math.PI / 2; spindle.position.set(0, 0.035, -0.036); handleGroup.add(spindle);
+      const leverGrip = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.022, 0.018), doorBrassMat);
+      leverGrip.position.set(0.06, 0.035, -0.062); handleGroup.add(leverGrip);
+      const leverTip = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.022, 12), doorBrassMat);
+      leverTip.position.set(0.132, 0.035, -0.062); handleGroup.add(leverTip);
+      doorPivot.add(handleGroup);
+
+      // Door Sconce Light
+      const sconceBase = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.68, 0.08), bronzeDarkMat);
+      sconceBase.position.set(doorCenterX + doorWidth / 2 + 0.42, 2.05, 5.91); scene.add(sconceBase);
+      const sconceGlow = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.60, 0.05), lampShadeMat);
+      sconceGlow.position.set(doorCenterX + doorWidth / 2 + 0.42, 2.05, 5.87); scene.add(sconceGlow);
+      const sconceLight = new THREE.PointLight('#ffcf8a', 0.72, 4.2, 2);
+      sconceLight.position.set(doorCenterX + doorWidth / 2 + 0.42, 2.0, 5.45); scene.add(sconceLight); lights.lamps.push(sconceLight);
+
+      // Entry Mirror
+      const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.4, 0.08), bronzeDarkMat);
+      mirrorFrame.position.set(2.3, 1.9, 5.96); scene.add(mirrorFrame);
+      const mirrorGlass = new THREE.Mesh(new THREE.BoxGeometry(2.45, 3.25, 0.03), new THREE.MeshStandardMaterial({ color: '#b5a898', roughness: 0.08, metalness: 0.92 }));
+      mirrorGlass.position.set(2.3, 1.9, 5.92); scene.add(mirrorGlass);
+
+      // Suspended Ceiling, Cove LED, Brass Plates & Crystal Chandeliers
+      const mainCeiling = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.25, D + 0.4), ceilingMat);
+      mainCeiling.position.set(0, H + 0.125, 0); scene.add(mainCeiling);
+      const soffitThick = 0.28, soffitW = 0.95;
+      const sLeft = new THREE.Mesh(new THREE.BoxGeometry(soffitW, soffitThick, D), ceilingMat); sLeft.position.set(-W / 2 + soffitW / 2, H - soffitThick / 2, 0); scene.add(sLeft);
+      const sRight = new THREE.Mesh(new THREE.BoxGeometry(soffitW, soffitThick, D), ceilingMat); sRight.position.set(W / 2 - soffitW / 2, H - soffitThick / 2, 0); scene.add(sRight);
+      const sFront = new THREE.Mesh(new THREE.BoxGeometry(W - soffitW * 2, soffitThick, soffitW), ceilingMat); sFront.position.set(0, H - soffitThick / 2, -D / 2 + soffitW / 2); scene.add(sFront);
+      const sBack = new THREE.Mesh(new THREE.BoxGeometry(W - soffitW * 2, soffitThick, soffitW), ceilingMat); sBack.position.set(0, H - soffitThick / 2, D / 2 - soffitW / 2); scene.add(sBack);
+
+      const coveL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, D - soffitW * 2), coveLedMat); coveL.position.set(-W / 2 + soffitW + 0.02, H - 0.12, 0); scene.add(coveL);
+      const coveR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, D - soffitW * 2), coveLedMat); coveR.position.set(W / 2 - soffitW - 0.02, H - 0.12, 0); scene.add(coveR);
+      const coveF = new THREE.Mesh(new THREE.BoxGeometry(W - soffitW * 2, 0.06, 0.06), coveLedMat); coveF.position.set(0, H - 0.12, -D / 2 + soffitW + 0.02); scene.add(coveF);
+      const coveB = new THREE.Mesh(new THREE.BoxGeometry(W - soffitW * 2, 0.06, 0.06), coveLedMat); coveB.position.set(0, H - 0.12, D / 2 - soffitW - 0.02); scene.add(coveB);
+
+      function buildWaveChandelier(centerZ, rodCount, lengthZ, dropBase) {
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.04, lengthZ + 0.6), brassPlateMat);
+        plate.position.set(0, H - 0.02, centerZ); scene.add(plate);
+        const group = new THREE.Group();
+        const cableMat = new THREE.MeshBasicMaterial({ color: '#9c8c78', transparent: true, opacity: 0.45 });
+        const rodGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.34, 6);
+        const cableGeo = new THREE.CylinderGeometry(0.003, 0.003, 1, 4);
+        for (let i = 0; i < rodCount; i++) {
+          const t = i / rodCount;
+          const z = centerZ - lengthZ / 2 + t * lengthZ;
+          const waveY = dropBase + Math.sin(t * Math.PI * 2.15) * 0.28 + (Math.random() - 0.5) * 0.16;
+          const x = (Math.random() - 0.5) * 1.15;
+          const rod = new THREE.Mesh(rodGeo, crystalRodMat);
+          rod.position.set(x, waveY, z); rod.rotation.z = Math.PI / 2 + (Math.random() - 0.5) * 0.35; rod.rotation.y = (Math.random() - 0.5) * 0.5;
+          group.add(rod);
+          if (i % 2 === 0) {
+            const len = Math.max(0.2, (H - 0.04) - waveY);
+            const cable = new THREE.Mesh(cableGeo, cableMat);
+            cable.scale.set(1, len, 1); cable.position.set(x, waveY + len / 2, z); group.add(cable);
+          }
+        }
+        scene.add(group);
+      }
+      buildWaveChandelier(0.35, 130, 3.8, 3.35);
+      buildWaveChandelier(-3.35, 72, 2.1, 3.45);
+
+      // Furniture: Sofa, Coffee Tables, Armchairs
+      const sofaGroup = new THREE.Group();
+      sofaGroup.position.set(layoutPresets.A.sofa.x, 0, layoutPresets.A.sofa.z);
+      const sofaPlinth = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.12, 4.15), brassPlateMat);
+      sofaPlinth.position.set(0, 0.09, 0); sofaGroup.add(sofaPlinth);
+      [-1.32, 0, 1.32].forEach(z => {
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.34, 1.28), boucleMat);
+        seat.position.set(0.02, 0.31, z); seat.castShadow = true; seat.receiveShadow = true; sofaGroup.add(seat);
+      });
+      const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.72, 4.18), boucleMat);
+      sofaBack.position.set(-0.44, 0.56, 0); sofaBack.castShadow = true; sofaGroup.add(sofaBack);
+      [-2.06, 2.06].forEach(z => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.62, 0.24), boucleMat);
+        arm.position.set(0, 0.44, z); arm.castShadow = true; sofaGroup.add(arm);
+      });
+      const pillowGeo = new THREE.BoxGeometry(0.14, 0.36, 0.42);
+      [{ z: -1.45, mat: cognacPillowMat, rotY: 0.18 }, { z: -1.12, mat: creamPillowMat, rotY: 0.12, s: 0.8 },
+       { z: -0.25, mat: cognacPillowMat, rotY: 0.08 }, { z: 0.15, mat: creamPillowMat, rotY: -0.1, s: 0.8 },
+       { z: 1.18, mat: cognacPillowMat, rotY: -0.18 }, { z: 1.48, mat: creamPillowMat, rotY: -0.12, s: 0.78 }].forEach(p => {
+        const pil = new THREE.Mesh(pillowGeo, p.mat);
+        pil.position.set(-0.20, 0.63, p.z); pil.rotation.z = 0.28; pil.rotation.y = p.rotY;
+        if (p.s) pil.scale.setScalar(p.s); sofaGroup.add(pil);
+      });
+      scene.add(sofaGroup);
+
+      function buildCoffeeTable(x, z) {
+        const g = new THREE.Group(); g.position.set(x, 0.03, z);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 0.90, 0.36, 4), taupeConsoleMat);
+        body.rotation.y = Math.PI / 4; body.position.y = 0.20; body.castShadow = true; body.receiveShadow = true; g.add(body);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.045, 1.52), calacattaMat);
+        top.position.y = 0.402; top.castShadow = true; g.add(top);
+        const book = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.32), new THREE.MeshStandardMaterial({ color: '#e8e2d8', roughness: 0.7 }));
+        book.position.set(0.32, 0.445, 0.22); book.rotation.y = 0.15; g.add(book);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.10, 0.09, 16), new THREE.MeshStandardMaterial({ color: '#f0ece4', roughness: 0.4 }));
+        bowl.position.set(-0.28, 0.47, 0.25); g.add(bowl);
+        const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.09, 0.22, 16), new THREE.MeshStandardMaterial({ color: '#e8efe8', transparent: true, opacity: 0.55, roughness: 0.1 }));
+        vase.position.set(-0.08, 0.53, -0.18); g.add(vase);
+        const roseMat = new THREE.MeshStandardMaterial({ color: '#faf6ee', roughness: 0.75 });
+        for (let i = 0; i < 9; i++) {
+          const ang = (i / 9) * Math.PI * 2, r = i === 0 ? 0 : 0.11;
+          const rose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), roseMat);
+          rose.position.set(-0.08 + Math.cos(ang) * r, 0.69 + (i === 0 ? 0.05 : 0), -0.18 + Math.sin(ang) * r); g.add(rose);
+        }
+        scene.add(g); return g;
+      }
+      const tableFrontGroup = buildCoffeeTable(layoutPresets.A.tableFront.x, layoutPresets.A.tableFront.z);
+      const tableBackGroup = buildCoffeeTable(layoutPresets.A.tableBack.x, layoutPresets.A.tableBack.z);
+
+      function buildArmchair(x, z, rotY, mat) {
+        const g = new THREE.Group(); g.position.set(x, 0.03, z); g.rotation.y = rotY;
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.44, 0.28, 24), mat); base.position.y = 0.18; base.castShadow = true; g.add(base);
+        const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.14, 24), mat); seat.position.y = 0.38; seat.castShadow = true; g.add(seat);
+        const back = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.46, 0.56, 20, 1, false, Math.PI * 0.55, Math.PI * 1.9), mat); back.position.y = 0.54; back.castShadow = true; g.add(back);
+        scene.add(g); return g;
+      }
+      const chairLeftGroup = buildArmchair(layoutPresets.A.chairLeft.x, layoutPresets.A.chairLeft.z, layoutPresets.A.chairLeft.rotY, brownVelvetMat);
+      const chairRightGroup = buildArmchair(layoutPresets.A.chairRight.x, layoutPresets.A.chairRight.z, layoutPresets.A.chairRight.rotY, brownVelvetMat);
+      buildArmchair(-2.25, 3.35, -2.35, boucleMat);
+
+      selectionRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.05, 1.18, 48),
+        new THREE.MeshBasicMaterial({ color: '#e6be78', side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      selectionRing.rotation.x = -Math.PI / 2; selectionRing.position.y = 0.045; selectionRing.visible = false;
+      scene.add(selectionRing);
+
+      movableFurniture = {
+        sofa:       { group: sofaGroup,       label: 'الكنبة الرئيسية',     targetPos: sofaGroup.position.clone(),       targetRotY: 0, ringScale: 2.1 },
+        tableFront: { group: tableFrontGroup, label: 'الترابيزة الأمامية',   targetPos: tableFrontGroup.position.clone(), targetRotY: 0, ringScale: 1.05 },
+        tableBack:  { group: tableBackGroup,  label: 'الترابيزة الخلفية',    targetPos: tableBackGroup.position.clone(),  targetRotY: 0, ringScale: 1.05 },
+        chairLeft:  { group: chairLeftGroup,  label: 'الكرسي الأيسر',        targetPos: chairLeftGroup.position.clone(),  targetRotY: layoutPresets.A.chairLeft.rotY, ringScale: 0.72 },
+        chairRight: { group: chairRightGroup, label: 'الكرسي الجانبي الأيمن', targetPos: chairRightGroup.position.clone(), targetRotY: layoutPresets.A.chairRight.rotY, ringScale: 0.72 }
+      };
+
+      // Side Tables & Lamps
+      function buildSideTableWithLamp(x, z) {
+        const g = new THREE.Group(); g.position.set(x, 0.03, z);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.56, 18), bronzeDarkMat); col.position.y = 0.28; g.add(col);
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 28), calacattaMat); top.position.y = 0.58; g.add(top);
+        const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.18, 18), creamPillowMat); lBase.position.y = 0.69; g.add(lBase);
+        const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.20, 0.26, 24), lampShadeMat); shade.position.y = 0.96; g.add(shade);
+        const lLight = new THREE.PointLight('#ffcf8a', 0.65, 3.2, 2); lLight.position.set(0, 0.96, 0); g.add(lLight); lights.lamps.push(lLight);
+        scene.add(g);
+      }
+      buildSideTableWithLamp(-3.55, -2.65);
+      buildSideTableWithLamp(-3.55, 2.55);
+
+      // Lighting Setup
+      const hemiLight = new THREE.HemisphereLight('#f5efe6', '#5e4c3b', 0.58);
+      scene.add(hemiLight); lights.daylight.push(hemiLight);
+
+      const windowLight = new THREE.DirectionalLight('#f8f5ef', 1.15);
+      windowLight.position.set(-1.5, 4.2, -7.0); windowLight.castShadow = true;
+      windowLight.shadow.mapSize.set(2048, 2048); windowLight.shadow.bias = -0.0005;
+      scene.add(windowLight); lights.daylight.push(windowLight);
+
+      const c1 = new THREE.PointLight('#ffe0a6', 0.95, 10, 2); c1.position.set(0, 3.15, 0.35); scene.add(c1); lights.chandelier.push(c1);
+      const c2 = new THREE.PointLight('#ffe0a6', 0.72, 8.5, 2); c2.position.set(0, 3.25, -3.2); scene.add(c2); lights.chandelier.push(c2);
+      const cv1 = new THREE.PointLight('#ffdda0', 0.55, 12, 2); cv1.position.set(-3.2, 4.15, 0); scene.add(cv1); lights.cove.push(cv1);
+      const cv2 = new THREE.PointLight('#ffdda0', 0.55, 12, 2); cv2.position.set(3.2, 4.15, 0); scene.add(cv2); lights.cove.push(cv2);
+
+      attachFurnitureDragEvents();
+      applyLightingState();
+    }
+
+    // =========================================================================
+    // 4. LIGHTING, LAYOUT A/B, COLORS & VR SPLIT-SCREEN LOGIC
+    // =========================================================================
+    function applyLightingState() {
+      lights.daylight.forEach((l, i) => { l.intensity = (i === 0 ? 0.58 : 1.15) * lightState.daylight; });
+      lights.cove.forEach(l => { l.intensity = 0.55 * lightState.cove; l.color.copy(currentLightColor); });
+      lights.chandelier.forEach((l, i) => { l.intensity = (i === 0 ? 0.95 : 0.72) * lightState.chandelier; l.color.copy(currentLightColor); });
+      lights.wall.forEach(l => { l.intensity = 0.65 * lightState.wall; l.color.copy(currentLightColor); });
+      lights.lamps.forEach(l => { l.intensity = 0.65 * lightState.lamps; l.color.copy(currentLightColor); });
+
+      emissiveMats.cove.forEach(m => m.color.copy(currentLightColor).multiplyScalar(Math.max(0.15, lightState.cove)));
+      emissiveMats.wall.forEach(m => m.color.copy(currentLightColor).multiplyScalar(Math.max(0.15, lightState.wall)));
+      emissiveMats.lamps.forEach(m => { m.emissive.copy(currentLightColor); m.emissiveIntensity = 0.75 * lightState.lamps; });
+      emissiveMats.chandelier.forEach(m => { m.emissive.copy(currentLightColor); m.emissiveIntensity = 1.05 * lightState.chandelier; });
+
+      const total = lightState.daylight * 0.4 + lightState.cove * 0.2 + lightState.chandelier * 0.25 + lightState.lamps * 0.15;
+      renderer.toneMappingExposure = 0.78 + Math.min(total, 1.3) * 0.35;
+    }
+
+    function applyLayout(key) {
+      const preset = layoutPresets[key];
+      if (!preset) return;
+      Object.keys(preset).forEach(fk => {
+        const item = movableFurniture[fk];
+        if (item) {
+          item.targetPos.set(preset[fk].x, item.group.position.y, preset[fk].z);
+          item.targetRotY = preset[fk].rotY;
+        }
+      });
+      layoutAnimActive = true;
+      document.getElementById('btn-layout-a').classList.toggle('active', key === 'A');
+      document.getElementById('btn-layout-b').classList.toggle('active', key === 'B');
+      showToast(key === 'A' ? 'تم التبديل إلى التوزيع الأصلي (Layout A)' : 'تم التبديل إلى التوزيع البديل (Layout B)');
+    }
+
+    function globalReset() {
+      // Restore Colors
+      if (customMats.boucle) customMats.boucle.color.set(DEFAULTS.sofaColor);
+      if (customMats.brownVelvet) customMats.brownVelvet.color.set(DEFAULTS.armchairColor);
+      if (customMats.wallCream) customMats.wallCream.color.set(DEFAULTS.wallColor);
+      if (customMats.fluted) customMats.fluted.color.set('#c8b9a6');
+      customMats.topoPanels.forEach(m => m.color.set('#ffffff'));
+      document.getElementById('picker-sofa-color').value = DEFAULTS.sofaColor;
+      document.getElementById('picker-armchair-color').value = DEFAULTS.armchairColor;
+      document.getElementById('picker-wall-color').value = DEFAULTS.wallColor;
+      document.getElementById('picker-light-color').value = DEFAULTS.lightColor;
+      currentLightColor.set(DEFAULTS.lightColor);
+
+      // Restore Lighting
+      setLightingMode('day');
+
+      // Restore Layout A & Camera
+      applyLayout('A');
+      animateCameraTo(cameraPresets.main.pos, cameraPresets.main.target);
+      if (selectionRing) selectionRing.visible = false;
+      showToast('تمت إعادة ضبط الألوان والتوزيع والكاميرا للأصل');
+    }
+
+    // DeviceOrientation 3DoF VR Helpers
+    function handleDeviceOrientation(e) {
+      if (e.alpha === null && e.beta === null && e.gamma === null) return;
+      gyroSupported = true;
+      latestOrientation.alpha = e.alpha ? THREE.MathUtils.degToRad(e.alpha) : 0;
+      latestOrientation.beta  = e.beta  ? THREE.MathUtils.degToRad(e.beta)  : 0;
+      latestOrientation.gamma = e.gamma ? THREE.MathUtils.degToRad(e.gamma) : 0;
+      const orient = window.screen.orientation ? window.screen.orientation.angle : (window.orientation || 0);
+      latestOrientation.screenOrient = THREE.MathUtils.degToRad(orient);
+    }
+
+    function applyVRDeviceOrientation() {
+      if (!isVRMode || !gyroActive) return;
+      // ZXY Euler order from DeviceOrientationEvent
+      eulerVR.set(latestOrientation.beta, latestOrientation.alpha - vrYawOffset, -latestOrientation.gamma, 'YXZ');
+      camera.quaternion.setFromEuler(eulerVR);
+      camera.quaternion.multiply(q1VR);
+      camera.quaternion.multiply(q0VR.setFromAxisAngle(zee, -(latestOrientation.screenOrient || 0)));
+    }
+
+    function enterVRMode() {
+      const statusBanner = document.getElementById('vr-status-banner');
+      isVRMode = true;
+      controls.enabled = false;
+      document.getElementById('main-hud-top').style.display = 'none';
+      document.getElementById('main-hud-bottom').style.display = 'none';
+      ['colors-panel', 'lighting-panel', 'move-panel', 'materials-panel'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.add('opacity-0', 'pointer-events-none');
+      });
+      document.getElementById('vr-overlay').classList.add('active');
+
+      // Place camera at natural seated/standing eye height in center of room
+      camera.position.set(0.0, 1.55, 2.2);
+
+      // Request DeviceOrientation permission (iOS 13+ / Android fallback)
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission()
+          .then(state => {
+            if (state === 'granted') {
+              window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+              gyroActive = true;
+              vrYawOffset = latestOrientation.alpha;
+              statusBanner.textContent = 'وضع Split-Screen VR مفعّل • حرّك الهاتف للتجول 3DoF';
+            } else {
+              statusBanner.textContent = 'تم رفض إذن الحساس • يمكنك المعاينة بالعرض المزدوج الثابت';
+            }
+          })
+          .catch(() => {
+            statusBanner.textContent = 'حساس الحركة غير مدعوم على هذا الجهاز/المتصفح (عرض Split-Screen ثابت)';
+          });
+      } else if ('DeviceOrientationEvent' in window) {
+        window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+        gyroActive = true;
+        statusBanner.textContent = 'وضع Split-Screen VR مفعّل • جارٍ قراءة مستشعر الدوران...';
+        setTimeout(() => {
+          if (isVRMode && !gyroSupported) {
+            statusBanner.textContent = 'تنبيه: حساس الجيروسكوب غير مدعوم أو غير متاح على هذا الهاتف/المتصفح (تم تفعيل العرض المزدوج الثابت).';
+          } else if (isVRMode && gyroSupported) {
+            vrYawOffset = latestOrientation.alpha;
+            statusBanner.textContent = 'وضع Split-Screen VR مفعّل • حرّك الهاتف للتجول 3DoF';
+          }
+        }, 1200);
+      } else {
+        statusBanner.textContent = 'تنبيه: المتصفح لا يدعم DeviceOrientationEvent (تم تفعيل العرض المزدوج الثابت).';
+      }
+    }
+
+    function exitVRMode() {
+      isVRMode = false;
+      gyroActive = false;
+      window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
+      document.getElementById('vr-overlay').classList.remove('active');
+      document.getElementById('main-hud-top').style.display = 'flex';
+      document.getElementById('main-hud-bottom').style.display = 'flex';
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      controls.enabled = true;
+      camera.position.copy(cameraPresets.main.pos);
+      controls.target.copy(cameraPresets.main.target);
+      controls.update();
+      showToast('تم الخروج من وضع VR');
+    }
+
+    function recenterVR() {
+      vrYawOffset = latestOrientation.alpha;
+      showToast('تمت إعادة توسيط زاوية الرأس (Recenter)');
+    }
+
+    function animateCameraTo(pos, target) {
+      cameraAnim.startPos.copy(camera.position);
+      cameraAnim.endPos.copy(pos);
+      cameraAnim.startTarget.copy(controls.target);
+      cameraAnim.endTarget.copy(target);
+      cameraAnim.progress = 0;
+      cameraAnim.active = true;
+    }
+
+    function setLightingMode(mode) {
+      if (mode === 'day') Object.assign(lightState, { daylight: 1.0, cove: 0.85, chandelier: 1.0, wall: 0.9, lamps: 0.85 });
+      else if (mode === 'evening') Object.assign(lightState, { daylight: 0.38, cove: 1.15, chandelier: 1.25, wall: 1.2, lamps: 1.15 });
+      else if (mode === 'night') Object.assign(lightState, { daylight: 0.08, cove: 0.75, chandelier: 0.85, wall: 1.15, lamps: 1.35 });
+      else if (mode === 'showroom') Object.assign(lightState, { daylight: 1.3, cove: 1.35, chandelier: 1.4, wall: 1.3, lamps: 1.2 });
+      Object.keys(lightState).forEach(k => {
+        const s = document.getElementById(`slider-${k}`), v = document.getElementById(`val-${k}`);
+        if (s && v) { const pct = Math.round(lightState[k] * 100); s.value = pct; v.textContent = `${pct}%`; }
+      });
+      applyLightingState();
+    }
+
+    // Drag-to-move Furniture Support
+    function selectFurniture(key) {
+      selectedFurnKey = key;
+      const item = movableFurniture[key];
+      document.querySelectorAll('.furn-btn').forEach(b => b.classList.toggle('active', b.dataset.furn === key));
+      document.getElementById('selected-furn-label').textContent = item ? item.label : 'لا يوجد';
+      if (item && selectionRing) {
+        selectionRing.position.set(item.group.position.x, 0.045, item.group.position.z);
+        selectionRing.scale.setScalar(item.ringScale);
+        selectionRing.visible = true;
+      }
+    }
+
+    function attachFurnitureDragEvents() {
+      const dom = renderer.domElement;
+      const updateNDC = (cx, cy) => {
+        const r = dom.getBoundingClientRect();
+        pointerNDC.x = ((cx - r.left) / r.width) * 2 - 1;
+        pointerNDC.y = -((cy - r.top) / r.height) * 2 + 1;
+      };
+      dom.addEventListener('pointerdown', (e) => {
+        if (!moveModeActive || isVRMode) return;
+        updateNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(Object.values(movableFurniture).map(f => f.group), true);
+        if (hits.length > 0) {
+          let curr = hits[0].object, found = null;
+          while (curr && !found) {
+            for (const k in movableFurniture) if (movableFurniture[k].group === curr) found = k;
+            curr = curr.parent;
+          }
+          if (found) {
+            selectFurniture(found);
+            layoutAnimActive = false;
+            isDraggingFurniture = true;
+            controls.enabled = false;
+            const hp = new THREE.Vector3();
+            raycaster.ray.intersectPlane(dragPlane, hp);
+            dragOffset.subVectors(movableFurniture[found].group.position, hp);
+          }
+        }
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDraggingFurniture || !selectedFurnKey) return;
+        updateNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hp = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(dragPlane, hp)) {
+          const item = movableFurniture[selectedFurnKey];
+          const nx = Math.max(-4.1, Math.min(3.8, hp.x + dragOffset.x));
+          const nz = Math.max(-4.8, Math.min(4.8, hp.z + dragOffset.z));
+          item.group.position.x = nx; item.group.position.z = nz;
+          item.targetPos.set(nx, item.group.position.y, nz);
+          if (selectionRing) selectionRing.position.set(nx, 0.045, nz);
+        }
+      });
+      window.addEventListener('pointerup', () => {
+        if (isDraggingFurniture) { isDraggingFurniture = false; controls.enabled = true; }
+      });
+    }
+
+    // =========================================================================
+    // 5. UI EVENT BINDINGS
+    // =========================================================================
+    function initUI() {
+      // Populate Materials Drawer
+      const list = document.getElementById('materials-list');
+      materialsCatalog.forEach(mat => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-right glass-btn rounded-xl p-2.5 flex items-start gap-3';
+        btn.innerHTML = `<div class="w-8 h-8 rounded-lg shrink-0 border border-[#d4af76]/40" style="background:${mat.swatch}"></div><div class="flex-1"><div class="text-xs font-bold text-[#f2e2c4]">${mat.name}</div><div class="text-[10px] text-[#b8a790] mt-0.5">${mat.desc}</div></div>`;
+        btn.addEventListener('click', () => { animateCameraTo(mat.pos, mat.target); closeDrawer('materials-panel'); });
+        list.appendChild(btn);
+      });
+
+      const openDrawer = id => document.getElementById(id).classList.remove('opacity-0', 'pointer-events-none', '-translate-x-4', 'translate-x-4');
+      const closeDrawer = id => {
+        const el = document.getElementById(id);
+        el.classList.add('opacity-0', 'pointer-events-none', id === 'materials-panel' ? 'translate-x-4' : '-translate-x-4');
+        if (id === 'move-panel') { moveModeActive = false; if (selectionRing) selectionRing.visible = false; }
+      };
+      const toggleLeft = targetId => {
+        const ids = ['colors-panel', 'lighting-panel', 'move-panel'];
+        const willOpen = document.getElementById(targetId).classList.contains('opacity-0');
+        ids.forEach(closeDrawer); closeDrawer('materials-panel');
+        if (willOpen) {
+          openDrawer(targetId);
+          if (targetId === 'move-panel') { moveModeActive = true; selectFurniture(selectedFurnKey || 'sofa'); }
+        }
+      };
+
+      document.getElementById('btn-toggle-colors').addEventListener('click', () => toggleLeft('colors-panel'));
+      document.getElementById('close-colors').addEventListener('click', () => closeDrawer('colors-panel'));
+      document.getElementById('btn-toggle-lighting').addEventListener('click', () => toggleLeft('lighting-panel'));
+      document.getElementById('close-lighting').addEventListener('click', () => closeDrawer('lighting-panel'));
+      document.getElementById('btn-toggle-move').addEventListener('click', () => toggleLeft('move-panel'));
+      document.getElementById('close-move').addEventListener('click', () => closeDrawer('move-panel'));
+      document.getElementById('btn-toggle-materials').addEventListener('click', () => {
+        if (document.getElementById('materials-panel').classList.contains('opacity-0')) {
+          ['colors-panel', 'lighting-panel', 'move-panel'].forEach(closeDrawer); openDrawer('materials-panel');
+        } else closeDrawer('materials-panel');
+      });
+      document.getElementById('close-materials').addEventListener('click', () => closeDrawer('materials-panel'));
+
+      // Prominent Layout A / B, Reset, VR Buttons
+      document.getElementById('btn-layout-a').addEventListener('click', () => applyLayout('A'));
+      document.getElementById('btn-layout-b').addEventListener('click', () => applyLayout('B'));
+      document.getElementById('btn-global-reset').addEventListener('click', globalReset);
+      document.getElementById('btn-enter-vr').addEventListener('click', enterVRMode);
+      document.getElementById('btn-exit-vr').addEventListener('click', exitVRMode);
+      document.getElementById('btn-vr-recenter').addEventListener('click', recenterVR);
+
+      // Color Swatches & Pickers (keep textures/bump maps intact)
+      const bindSwatches = (selector, pickerId, onColor) => {
+        document.querySelectorAll(`${selector} button`).forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll(`${selector} button`).forEach(b => b.classList.remove('border-2', 'border-[#d4af76]'));
+            btn.classList.add('border-2', 'border-[#d4af76]');
+            const c = btn.dataset.color || btn.dataset.lcolor;
+            document.getElementById(pickerId).value = c;
+            onColor(c);
+          });
+        });
+        document.getElementById(pickerId).addEventListener('input', e => onColor(e.target.value));
+      };
+      bindSwatches('#sofa-color-swatches', 'picker-sofa-color', c => { if (customMats.boucle) customMats.boucle.color.set(c); });
+      bindSwatches('#armchair-color-swatches', 'picker-armchair-color', c => { if (customMats.brownVelvet) customMats.brownVelvet.color.set(c); });
+      bindSwatches('#wall-color-swatches', 'picker-wall-color', c => {
+        if (customMats.wallCream) customMats.wallCream.color.set(c);
+        if (customMats.fluted) customMats.fluted.color.set(c);
+        customMats.topoPanels.forEach(m => m.color.set(c));
+      });
+      bindSwatches('#light-color-swatches', 'picker-light-color', c => { currentLightColor.set(c); applyLightingState(); });
+
+      // Lighting Mode & Sliders
+      document.querySelectorAll('.light-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.light-mode-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          setLightingMode(btn.dataset.lightMode);
+        });
+      });
+      ['daylight', 'cove', 'chandelier', 'wall', 'lamps'].forEach(k => {
+        const s = document.getElementById(`slider-${k}`), v = document.getElementById(`val-${k}`);
+        s.addEventListener('input', () => { lightState[k] = s.value / 100; v.textContent = `${s.value}%`; applyLightingState(); });
+      });
+
+      // Furniture Move Panel Controls
+      document.querySelectorAll('.furn-btn').forEach(btn => btn.addEventListener('click', () => selectFurniture(btn.dataset.furn)));
+      const nudge = (dx, dz, dRot = 0) => {
+        if (!selectedFurnKey) return;
+        layoutAnimActive = false;
+        const item = movableFurniture[selectedFurnKey];
+        item.group.position.x = Math.max(-4.1, Math.min(3.8, item.group.position.x + dx));
+        item.group.position.z = Math.max(-4.8, Math.min(4.8, item.group.position.z + dz));
+        item.group.rotation.y += dRot;
+        item.targetPos.copy(item.group.position);
+        item.targetRotY = item.group.rotation.y;
+        if (selectionRing) selectionRing.position.set(item.group.position.x, 0.045, item.group.position.z);
+      };
+      document.getElementById('furn-move-fwd').addEventListener('click', () => nudge(0, -0.25));
+      document.getElementById('furn-move-back').addEventListener('click', () => nudge(0, 0.25));
+      document.getElementById('furn-move-left').addEventListener('click', () => nudge(-0.25, 0));
+      document.getElementById('furn-move-right').addEventListener('click', () => nudge(0.25, 0));
+      document.getElementById('furn-rot-l').addEventListener('click', () => nudge(0, 0, Math.PI / 12));
+      document.getElementById('furn-rot-r').addEventListener('click', () => nudge(0, 0, -Math.PI / 12));
+      document.getElementById('furn-reset-layout').addEventListener('click', () => applyLayout('A'));
+
+      // Camera Presets & Door Toggle
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const p = cameraPresets[btn.dataset.preset];
+          if (p) animateCameraTo(p.pos, p.target);
+        });
+      });
+      document.getElementById('btn-toggle-door').addEventListener('click', function () {
+        doorIsOpen = !doorIsOpen;
+        doorTargetAngle = doorIsOpen ? -Math.PI * 0.34 : 0;
+        this.classList.toggle('active', doorIsOpen);
+      });
+
+      // Directional Buttons & Zoom
+      const rotBy = (da, dp) => {
+        cameraAnim.active = false;
+        const off = new THREE.Vector3().subVectors(camera.position, controls.target);
+        const sph = new THREE.Spherical().setFromVector3(off);
+        sph.theta += da; sph.phi = Math.max(0.25, Math.min(Math.PI * 0.88, sph.phi + dp));
+        camera.position.copy(controls.target).add(off.setFromSpherical(sph));
+        controls.update();
+      };
+      document.getElementById('btn-rot-left').addEventListener('click', () => rotBy(0.22, 0));
+      document.getElementById('btn-rot-right').addEventListener('click', () => rotBy(-0.22, 0));
+      document.getElementById('btn-rot-up').addEventListener('click', () => rotBy(0, -0.14));
+      document.getElementById('btn-rot-down').addEventListener('click', () => rotBy(0, 0.14));
+      const zoomBy = f => {
+        cameraAnim.active = false;
+        const off = new THREE.Vector3().subVectors(camera.position, controls.target);
+        off.setLength(Math.max(controls.minDistance, Math.min(controls.maxDistance, off.length() * f)));
+        camera.position.copy(controls.target).add(off); controls.update();
+      };
+      document.getElementById('btn-zoom-in').addEventListener('click', () => zoomBy(0.84));
+      document.getElementById('btn-zoom-out').addEventListener('click', () => zoomBy(1.18));
+      document.getElementById('btn-autorotate').addEventListener('click', function () {
+        controls.autoRotate = !controls.autoRotate;
+        this.classList.toggle('active', controls.autoRotate);
+      });
+    }
+
+    // =========================================================================
+    // 6. MAIN RENDER LOOP (NORMAL + STEREO SPLIT-SCREEN VR)
+    // =========================================================================
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+
+      // Smooth Camera Preset Transition
+      if (cameraAnim.active && !isVRMode) {
+        cameraAnim.progress += dt / cameraAnim.duration;
+        const t = Math.min(1, cameraAnim.progress), ease = 1 - Math.pow(1 - t, 3);
+        camera.position.lerpVectors(cameraAnim.startPos, cameraAnim.endPos, ease);
+        controls.target.lerpVectors(cameraAnim.startTarget, cameraAnim.endTarget, ease);
+        if (t >= 1) cameraAnim.active = false;
+      }
+
+      // Smooth Door Swing
+      if (doorPivot) {
+        doorPivot.rotation.y += (doorTargetAngle - doorPivot.rotation.y) * Math.min(1, dt * 6);
+      }
+
+      // Smooth Layout A / Layout B Furniture Transition
+      if (layoutAnimActive) {
+        let done = true;
+        const lerpF = Math.min(1, dt * 5.2);
+        Object.values(movableFurniture).forEach(item => {
+          item.group.position.lerp(item.targetPos, lerpF);
+          item.group.rotation.y += (item.targetRotY - item.group.rotation.y) * lerpF;
+          if (item.group.position.distanceTo(item.targetPos) > 0.01 || Math.abs(item.targetRotY - item.group.rotation.y) > 0.01) {
+            done = false;
+          }
+        });
+        if (selectedFurnKey && selectionRing && selectionRing.visible) {
+          const it = movableFurniture[selectedFurnKey];
+          selectionRing.position.set(it.group.position.x, 0.045, it.group.position.z);
+        }
+        if (done) layoutAnimActive = false;
+      }
+
+      if (isVRMode) {
+        // Side-by-Side Split-Screen Stereo Rendering (Left Eye / Right Eye)
+        applyVRDeviceOrientation();
+        camera.updateMatrixWorld();
+        stereoCamera.update(camera);
+
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const halfW = Math.floor(w / 2);
+
+        renderer.setScissorTest(true);
+
+        // Left Eye Viewport
+        renderer.setScissor(0, 0, halfW, h);
+        renderer.setViewport(0, 0, halfW, h);
+        renderer.render(scene, stereoCamera.cameraL);
+
+        // Right Eye Viewport
+        renderer.setScissor(halfW, 0, w - halfW, h);
+        renderer.setViewport(halfW, 0, w - halfW, h);
+        renderer.render(scene, stereoCamera.cameraR);
+
+        renderer.setScissorTest(false);
+      } else {
+        controls.update();
+        renderer.render(scene, camera);
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      initScene();
+      initUI();
+      animate();
+      setTimeout(() => document.getElementById('loading-screen').classList.add('hidden'), 400);
+    };
+  </script>
+</body>
+</html>
